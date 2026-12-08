@@ -1,0 +1,43 @@
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.vars', item, default='') | string | trim | length > 0
+    fail_msg: "Required variable '{{ item }}' is undefined or empty"
+    quiet: true
+  loop:
+    - certbot_cloudflare_token
+  no_log: true
+
+- name: Install snapd package
+  ansible.builtin.apt:
+    name:
+      - snapd
+    state: present
+
+- name: install Certbot snap package
+  community.general.snap:
+    name:
+      - certbot
+    classic: true
+    options:
+      - trust-plugin-with-root=ok
+
+# - name: Configure Certbot plugins
+#   community.general.snap:
+#     name:
+#       - certbot
+#     options:
+#       - trust-plugin-with-root=ok
+
+- name: Install Cloudflare DNS plugin
+  community.general.snap:
+    name:
+      - certbot-dns-cloudflare
+    state: present
+
+- name: Deploy certbot configuration file
+  ansible.builtin.copy:
+    content: "dns_cloudflare_api_token = {{certbot_cloudflare_token}}"
+    dest: "/etc/letsencrypt/cloudflare.ini"
+    mode: "0600"
+  no_log: true

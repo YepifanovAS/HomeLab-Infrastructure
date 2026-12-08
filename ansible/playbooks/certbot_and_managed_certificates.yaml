@@ -1,0 +1,25 @@
+---
+- name: Встановлення certbot та налаштування certbot-dns-cloudflare
+  hosts: pibody
+  tasks:
+    - name: Додавання опрацювання усіх managed сертифікатів.
+      ansible.builtin.include_role:
+        name: certbot/deploy
+      vars:
+        certbot_cloudflare_token: "{{certbot_cloudflare_dns_token}}"
+
+- name: Керування доменами за допомогою certbot
+  hosts: pibody
+  tasks:
+    - name: Додавання опрацювання усіх managed сертифікатів.
+      ansible.builtin.include_role:
+        name: certbot/managed
+      vars:
+        certbot_managed_domain_name: "{{managed_domain.request_domain}}"
+        certbot_managed_cert_name: "{{managed_domain.certbot_cert_name}}"
+        certbot_managed_account_email: "{{managed_domain.certbot_account_email}}"
+        certbot_managed_include_wildcard: "{{managed_domain.include_wildcard}}"
+      loop: "{{ certificate_regular_requests | default([]) }}"
+      loop_control:
+        loop_var: managed_domain
+        label: "{{managed_domain.certbot_cert_name}}"

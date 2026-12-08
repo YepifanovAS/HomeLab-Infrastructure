@@ -39,6 +39,7 @@ terraform.rc
 
 # ---> Ansible
 *.retry
+ansible/collections
 
 # ---> OpenTofu
 # Local .terraform directories
@@ -93,6 +94,10 @@ credentials/*
 !credentials/ssh_keys/
 credentials/ssh_keys/*
 !credentials/ssh_keys/README.md
+
+# ---> Ansible runtime directory
+ansible/runtime/*
+
 
 old/*
 

@@ -1,0 +1,4 @@
+    certbot_managed_domain_names: ""
+    certbot_managed_cert_name: ""
+    certbot_managed_account_email: ""
+    certbot_managed_include_wildcard: false

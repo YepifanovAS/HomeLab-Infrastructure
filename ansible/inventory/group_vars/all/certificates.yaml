@@ -1,0 +1,16 @@
+certbot_cloudflare_dns_token: "{{vault_certbot_cloudflare_dns_token}}"
+
+certificate_regular_requests:
+  - certbot_cert_name: "{{homelab_domain_name}}"
+    certbot_account_email: "{{homelab_administrator_email}}"
+    request_domain: "{{homelab_domain_name}}"
+    include_wildcard: true
+
+certificate_csr_requests:
+  - certbot_cert_name: "{{homelab_ilovmhost_host_name}}"
+    certbot_account_email: "{{homelab_administrator_email}}"
+    csr_request_file: "{{homelab_ilovmhost_csr_file}}"
+    csr_certificate_upload_address: "{{homelab_ilovmhost_host_name}}"
+    csr_certificate_upload_type: hpilo4
+
+certificates_vault_address: "{{openbao_vault_fqdn_name}}"

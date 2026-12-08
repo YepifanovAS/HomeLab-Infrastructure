@@ -1,0 +1,83 @@
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.vars', item, default='') | string | trim | length > 0
+    fail_msg: "Required variable '{{ item }}' is undefined or empty"
+    quiet: true
+  loop:
+    - certbot_managed_domain_name
+    - certbot_managed_cert_name
+    - certbot_managed_account_email
+  no_log: true
+
+- name: Validate required variables
+  ansible.builtin.assert:
+    that:
+      - lookup('ansible.builtin.vars', item, default=false) is boolean
+    fail_msg: "Required variable '{{ item }}' is undefined or empty"
+    quiet: true
+  loop:
+    - certbot_managed_include_wildcard
+  no_log: true
+
+# Логіка перевірки наступна:
+# виклик команди
+#   certbot certificates --cert-name {{ certbot_managet_cert_name }}
+# Пошук рядка Identifiers, який містить перелік доменів, підписаних сертифікатом.
+# Якщо перелік непорожній та не відповідає запиту - видати помилку.
+#
+# в іншому випадку просто запустити команду на пдписання сертифікатів.
+#
+
+- name: Execute certbot command and extract clean identifiers
+  ansible.builtin.shell: |
+          certbot certificates --cert-name {{certbot_managed_cert_name}} | \
+          grep "Identifiers:" | \
+          sed 's/Identifiers:\s*//'
+  register: certbot_managed_cert_name_existing_domains
+  changed_when: false
+
+# перевірка що потрібний домен відповідає cert_name
+- name: Assert that the expected domain is present in the list
+  assert:
+    that:
+      - certbot_managed_domain_name in certbot_managed_cert_name_existing_domains.stdout | split(' ')
+    fail_msg: |
+      Certbot certificates were found, but the expected domain ({{ certbot_managed_domain_name }})
+      was not found in the identifiers list after cleaning. Output: {{ certbot_managed_cert_name_existing_domains.stdout }}
+    success_msg:
+      The domain ({{ certbot_managed_domain_name }}) is successfully managed by Certbot.
+  when: certbot_managed_cert_name_existing_domains.stdout | trim != ""
+
+# перевірка що не буде втрачено wildcard домен
+- name: Assert that the expected domain is present in the list
+  assert:
+    that:
+      - ('*.{}' | format(certbot_managed_domain_name)) in certbot_managed_cert_name_existing_domains.stdout | split(' ')
+    fail_msg: |
+      Certbot certificates were found, but the existing certificates also include a wildcard domain,
+      and continuing would result in its loss.
+    success_msg:
+      Existing certificates do not include a wildcard domain.
+  when: not certbot_managed_include_wildcard and certbot_managed_cert_name_existing_domains.stdout | trim != ""
+
+# запуск команди на підписання сертифікатів:
+- name: Check cert-name certificate parameters.
+  ansible.builtin.command:
+    argv:
+      - certbot
+      - certonly
+      - --dns-cloudflare
+      - --dns-cloudflare-credentials
+      - /etc/letsecrypt/cloudflare.ini
+      - --dns-cloudflare-propogation-seconds
+      - 30
+      - --cert-name
+      - "{{certbot_managed_cert_name}}"
+      - --domains
+      - "{{ (certbot_managed_include_wildcard | ternary(certbot_managed_domain_name ~ ',*.'+ certbot_managed_domain_name, certbot_managed_domain_name)) }}"
+      - --email
+      - "{{certbot_managed_account_email}}"
+      - --agree-tos
+      - --non-interactive
+  when: certbot_managed_cert_name_existing_domains.stdout | trim == ""
